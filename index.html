@@ -1112,15 +1112,19 @@ body:has(.modal:not([hidden])) .totop{display:none}
     $('fEnd').disabled=on;if(on)$('fEnd').value='';
   }
   $('fRepeat').addEventListener('change',syncRepeat);
+  /* "Bis" beginnt frühestens am Starttag: die Datumsauswahl öffnet dann im Zielmonat, nicht im heutigen */
+  $('fStart').addEventListener('change',function(){$('fEnd').min=this.value||''});
   function openEvent(e,day){
     if(e&&e.virtual)return;
     editing=e||null;
     $('evHead').textContent=e?'Eintrag bearbeiten':'Neuer Eintrag';
-    fillWho(e?whoIds(e):(load('fk-me')||''));
+    fillWho(e?whoIds(e):[]); /* bei neuen Einträgen ist niemand vorausgewählt */
     $('fTitle').value=e?e.title:'';
     fillCats(e?(e.cat||'Termin'):'Aktivität');
-    $('fStart').value=e?e.start:selected;
-    $('fEnd').value=e&&e.end?e.end:'';
+    /* Neuer Eintrag: gewählter Tag; wird gerade ein anderer Monat angezeigt, beginnt er am 1. dieses Monats (nicht am heutigen Tag) */
+    var sd=parse(selected),defDay=(sd.getFullYear()===view.getFullYear()&&sd.getMonth()===view.getMonth())?selected:iso(new Date(view.getFullYear(),view.getMonth(),1));
+    $('fStart').value=e?e.start:defDay;
+    $('fEnd').value=e&&e.end?e.end:'';$('fEnd').min=$('fStart').value;
     $('fTime').value=e&&e.time?e.time:'';
     $('fTimeEnd').value=e&&e.timeEnd?e.timeEnd:'';
     $('fNote').value=e&&e.note?e.note:'';
@@ -1170,7 +1174,6 @@ body:has(.modal:not([hidden])) .totop{display:none}
       repeat:$('fRepeat').value||undefined,until:$('fRepeat').value?$('fUntil').value:'',place:$('fPlace').value.trim(),
       createdAt:editing&&editing.createdAt?editing.createdAt:Date.now()};
     if(!data.title)return;
-    if(data.who)store('fk-me',data.who);
     write({op:'put',kind:'event',item:data},$('evErr')).then(function(){
       selected=start;view=new Date(parse(start).getFullYear(),parse(start).getMonth(),1);
       return uploadPending(data.id).then(function(){closeEvent();renderAll()},function(err){
