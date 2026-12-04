@@ -1040,7 +1040,8 @@ body:has(.modal:not([hidden])) .totop{display:none}
     up.forEach(function(e){s.appendChild(item(e,true))});
   }
 
-  function renderAll(){if(selected!==lastSel){lastSel=selected;yearView=parse(selected).getFullYear()}renderFilters();renderYear();renderGrid();renderWeek();renderSide();refreshStatus();if(!$('pModal').hidden&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#pList')))renderPeopleList()}
+  function saveNav(){store('fk-nav',JSON.stringify({s:selected,v:iso(view),t:Date.now()}))}
+  function renderAll(){saveNav();if(selected!==lastSel){lastSel=selected;yearView=parse(selected).getFullYear()}renderFilters();renderYear();renderGrid();renderWeek();renderSide();refreshStatus();if(!$('pModal').hidden&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#pList')))renderPeopleList()}
 
   /* ---- Eintrag ---- */
   function fillWho(sel){
@@ -1730,6 +1731,8 @@ body:has(.modal:not([hidden])) .totop{display:none}
   if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}}
   try{sel=JSON.parse(load('fk-sel')||'{}')||{}}catch(e){sel={}}
   HOL_ON=load('fk-hol')!=='0';
+  /* Wurde die App nur kurz verlassen (iOS beendet sie im Hintergrund), wieder dieselbe Ansicht zeigen statt heute */
+  try{var nv=JSON.parse(load('fk-nav')||'null');if(nv&&nv.s&&nv.v&&Date.now()-nv.t<6*3600*1000){selected=nv.s;var vd=parse(nv.v);view=new Date(vd.getFullYear(),vd.getMonth(),1)}}catch(e){}
   renderAll();
   pass=load('fk-pass')||'';
   (function(){
