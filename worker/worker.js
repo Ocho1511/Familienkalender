@@ -8,7 +8,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 
-const DEFAULT_ORIGINS = ['https://ocho1511.github.io'];
+const DEFAULT_ORIGINS = []; // Erlaubte Seiten: Variable ALLOWED_ORIGINS in wrangler.toml
 const MAX_EVENTS = 5000;
 const MAX_MEMBERS = 30;
 const ID_RE = /^[A-Za-z0-9_-]{4,40}$/;
@@ -167,7 +167,7 @@ function berlinToUtc(dateStr, timeStr) {
   return ts;
 }
 async function vapidAuth(env, endpoint) {
-  const claims = { aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://ocho1511.github.io/Familienkalender/' };
+  const claims = { aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: String(env.SITE_URL || origins(env)[0] || 'https://example.com/') };
   const input = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' + b64u(JSON.stringify(claims));
   const key = await crypto.subtle.importKey('jwk', JSON.parse(String(env.VAPID_PRIVATE).slice(String(env.VAPID_PRIVATE).indexOf('{'))), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(input));
@@ -275,7 +275,7 @@ async function mailSend(env, toEmail, toName, subject, text) {
   const r = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: { 'api-key': String(env.BREVO_KEY).trim(), 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ sender: { name: env.MAIL_NAME || "Familie Knecht's Familienkalender", email: String(env.MAIL_FROM).trim() }, to: [{ email: toEmail, name: toName }], subject, textContent: text }),
+    body: JSON.stringify({ sender: { name: env.MAIL_NAME || 'Familienkalender', email: String(env.MAIL_FROM).trim() }, to: [{ email: toEmail, name: toName }], subject, textContent: text }),
   });
   let detail = '';
   try { const j = await r.json(); detail = (j && j.message) || ''; } catch (e) { /* kein JSON */ }
@@ -598,8 +598,7 @@ function buildIcs(state, onlyPriv) {
 // ---- KI: eine gescannte Seite lesen und Termine vorschlagen (Claude API, offizielles SDK) ----
 const AI_MODEL = 'claude-opus-5-5';
 const AI_PER_DAY = 40;
-// Ohne eigenen Schluessel nutzt der Kalender den vorhandenen KI-Proxy der Wein-/Gin-/Whiskey-App (der Schluessel bleibt dort).
-const AI_PROXY = 'https://weinkeller-scan-proxy.scan-proxy.workers.dev';
+// KI: entweder eigener Schluessel (Secret ANTHROPIC_API_KEY) oder ein vorhandener Proxy (Variable AI_PROXY). Beides fehlt = KI-Scan aus.
 const AI_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 const nullable = (t) => ({ anyOf: [{ type: t }, { type: 'null' }] });
 const AI_SCHEMA = {
@@ -698,6 +697,7 @@ async function aiExtract(env, state, body) {
     messages: [{ role: 'user', content: [block, { type: 'text', text: 'Lies die Seite und gib alle Termine als JSON zurück.' }] }],
     output_config: { format: { type: 'json_schema', schema: AI_SCHEMA } },
   };
+  if (!env.ANTHROPIC_API_KEY && !env.AI_PROXY) return { ok: false, error: 'Der KI-Scan ist in diesem Kalender nicht eingerichtet.' };
   if (!env.ANTHROPIC_API_KEY) {
     // Weg ueber den gemeinsamen Proxy: kein Structured Output, daher JSON im Prompt verlangen
     try {
@@ -708,7 +708,7 @@ async function aiExtract(env, state, body) {
         if (all.length) {
           msgs[0].content.push({ type: 'text', text: 'Diese Termine sind schon erfasst, nenne sie NICHT noch einmal, sondern nur die weiteren Termine der Seite (leere Liste, wenn es keine mehr gibt): ' + all.map((e) => e.date + ' ' + e.title).join('; ') });
         }
-        const r = await fetch(AI_PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: AI_MODEL, max_tokens: 8000, system: sysP, messages: msgs }), signal: AbortSignal.timeout(90000) });
+        const r = await fetch(String(env.AI_PROXY), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: AI_MODEL, max_tokens: 8000, system: sysP, messages: msgs }), signal: AbortSignal.timeout(90000) });
         const j = await r.json().catch(() => null);
         if (!r.ok || !j) { if (all.length) { truncated = true; break; } return { ok: false, error: r.status === 429 ? 'Gerade zu viele Anfragen. Bitte in einer Minute noch einmal.' : 'Fehler bei der KI (Status ' + r.status + ').' }; }
         if (j.stop_reason === 'refusal') { if (all.length) break; return { ok: false, error: 'Die KI hat diese Seite nicht ausgewertet.' }; }
@@ -830,7 +830,7 @@ export default {
     state.members = state.members || [];
     state.events = state.events || [];
 
-    if (body.op === 'ai_status') return reply({ configured: true, model: AI_MODEL, perDay: AI_PER_DAY }, 200, c);
+    if (body.op === 'ai_status') return reply({ configured: !!(env.ANTHROPIC_API_KEY || env.AI_PROXY), model: AI_MODEL, perDay: AI_PER_DAY }, 200, c);
     if (body.op === 'ai_extract') {
       return reply(await aiExtract(env, state, body), 200, c);
     }

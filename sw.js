@@ -1,6 +1,9 @@
 // Service Worker des Familienkalenders: zeigt Push-Erinnerungen an.
 // Der Push selbst enthaelt keinen Text; die Meldung wird beim Worker abgeholt (nur mit dem geheimen Hash dieses Geraets).
-const API = 'https://familienkalender.ocho1511.workers.dev';
+importScripts('config.js');
+const CFG = self.FK_CONFIG || {};
+const API = CFG.api || 'https://familienkalender.ocho1511.workers.dev';
+const APP_NAME = CFG.name || 'Familienkalender';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
@@ -20,9 +23,9 @@ self.addEventListener('push', (event) => {
         items = ((await r.json()).items) || [];
       }
     } catch (e) { /* Fallback unten */ }
-    if (!items.length) items = [{ title: 'Familienkalender', body: 'Neue Erinnerung' }];
+    if (!items.length) items = [{ title: APP_NAME, body: 'Neue Erinnerung' }];
     for (const it of items.slice(0, 5)) {
-      await self.registration.showNotification(String(it.title || 'Familienkalender'), {
+      await self.registration.showNotification(String(it.title || APP_NAME), {
         body: String(it.body || ''),
         icon: 'icons/icon-192.png',
         silent: !!it.silent,                              // Ton: an, sofern das Geraet ihn nicht abgestellt hat

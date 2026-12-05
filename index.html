@@ -7,6 +7,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<script src="config.js"></script>
 <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="startup/1290x2796.jpg">
 <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="startup/1179x2556.jpg">
 <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="startup/1284x2778.jpg">
@@ -517,7 +518,8 @@ body:has(.modal:not([hidden])) .totop{display:none}
 
 <script>
 (function(){
-  var API='https://familienkalender.ocho1511.workers.dev';
+  var FK=window.FK_CONFIG||{};
+  var API=FK.api||'https://familienkalender.ocho1511.workers.dev';
   var COLORS=['#2f6b57','#d1603d','#3f6fb5','#c7952c','#8a5bb0','#c24f7b','#4a9aa5','#7a8a2c'];
   var MONTH=new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'});
   var LONG=new Intl.DateTimeFormat('de-DE',{weekday:'long',day:'numeric',month:'long'});
@@ -698,9 +700,11 @@ body:has(.modal:not([hidden])) .totop{display:none}
       var all=el('button','btn ghost sm','Alle anzeigen');all.type='button';
       all.onclick=function(){sel={};dayCache=null;store('fk-sel','{}');renderAll()};box.appendChild(all);
     }
-    var hb=el('button','btn ghost sm',HOL_ON?'Feiertage NRW: an':'Feiertage NRW: aus');hb.type='button';hb.setAttribute('aria-pressed',HOL_ON?'true':'false');
-    hb.title='Feiertage in NRW und Schulferien NRW ein- oder ausblenden';
-    hb.onclick=function(){HOL_ON=!HOL_ON;dayCache=null;store('fk-hol',HOL_ON?'1':'0');renderAll()};box.appendChild(hb);
+    if(FK.holidays){
+      var hb=el('button','btn ghost sm',HOL_ON?'Feiertage NRW: an':'Feiertage NRW: aus');hb.type='button';hb.setAttribute('aria-pressed',HOL_ON?'true':'false');
+      hb.title='Feiertage in NRW und Schulferien NRW ein- oder ausblenden';
+      hb.onclick=function(){HOL_ON=!HOL_ON;dayCache=null;store('fk-hol',HOL_ON?'1':'0');renderAll()};box.appendChild(hb);
+    }
     if(!members.length&&loaded)box.appendChild(el('span','empty','Noch keine Personen. Über „Personen“ das erste Familienmitglied anlegen.'));
   }
 
@@ -1730,13 +1734,18 @@ body:has(.modal:not([hidden])) .totop{display:none}
   setTimeout(function(){var sp=$('splash');if(!sp)return;sp.classList.add('out');setTimeout(function(){sp.parentNode&&sp.parentNode.removeChild(sp)},700)},2000);
   if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}}
   try{sel=JSON.parse(load('fk-sel')||'{}')||{}}catch(e){sel={}}
-  HOL_ON=load('fk-hol')!=='0';
+  HOL_ON=!!FK.holidays&&load('fk-hol')!=='0';
+  (function(){ /* Name und Spruch dieses Kalenders aus config.js */
+    var n=FK.name||'Familienkalender';document.title=n;
+    [['#splash .name',n],['#splash .claim',FK.claim],['header h1',n],['#loginModal h2',n]].forEach(function(x){var e=document.querySelector(x[0]);if(e&&x[1])e.textContent=x[1]});
+    var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(m&&FK.shortName)m.content=FK.shortName;
+  })();
   /* Wurde die App nur kurz verlassen (iOS beendet sie im Hintergrund), wieder dieselbe Ansicht zeigen statt heute */
   try{var nv=JSON.parse(load('fk-nav')||'null');if(nv&&nv.s&&nv.v&&Date.now()-nv.t<6*3600*1000){selected=nv.s;var vd=parse(nv.v);view=new Date(vd.getFullYear(),vd.getMonth(),1)}}catch(e){}
   renderAll();
   pass=load('fk-pass')||'';
   (function(){
-    var list=[{name:'Mats',color:'#3f6fb5'},{name:'Leni',color:'#c24f7b'},{name:'Ira',color:'#d1603d'},{name:'Thomas',color:'#2f6b57'}];
+    var list=FK.members&&FK.members.length?FK.members:[{name:'Mats',color:'#3f6fb5'},{name:'Leni',color:'#c24f7b'},{name:'Ira',color:'#d1603d'},{name:'Thomas',color:'#2f6b57'}];
     try{var c=JSON.parse(load('fk-members')||'null');if(c&&c.length)list=c}catch(e){}
     var box=$('splashNames');if(!box)return;
     list.forEach(function(m){var sp=el('span',null,m.name),i=el('i');i.style.setProperty('--c',m.color);sp.insertBefore(i,sp.firstChild);box.appendChild(sp)});

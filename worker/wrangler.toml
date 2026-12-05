@@ -18,6 +18,11 @@ id = "aa44719ca9664acbaacf040d6238548b"
 crons = ["*/5 * * * *"]
 
 [vars]
+# Diese Werte sind je Familie verschieden (neue_familie.ps1 setzt sie)
+ALLOWED_ORIGINS = "https://ocho1511.github.io"
+SITE_URL = "https://ocho1511.github.io/Familienkalender/"
+MAIL_NAME = "Familie Knecht's Familienkalender"
+AI_PROXY = "https://weinkeller-scan-proxy.scan-proxy.workers.dev"
 VAPID_PUBLIC = "BHF_Fg3DwHowO7VMl2pkrwk1ydRZtKzh4YXEIvfGVEQnZhUiEctkiNtfdH5wYHFbS-282kp3dQaf-6xYVffi4ko"
 
 # WhatsApp (Meta Cloud API): Name der genehmigten Vorlage und Sprache. Zugangsdaten als Secrets: WA_TOKEN, WA_PHONE_ID
