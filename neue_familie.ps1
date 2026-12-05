@@ -14,6 +14,7 @@ param(
   [string]$Claim = '',                                     # Zeile im Startbild (Standard: "Alle Termine der <Name>")
   [ValidateSet('NRW', 'keine')][string]$Feiertage = 'keine',
   [string]$Ziel = '',                                      # Zielordner (Standard: C:\wk\Familienkalender-<Slug>)
+  [switch]$Testlauf,                                       # fuer Tests: Passwoerter werden zufaellig gesetzt und nirgends gezeigt (niemand kann sich anmelden)
   [switch]$NurDateien                                      # nur Ordner und config.js erzeugen, nichts bei Cloudflare/GitHub anlegen (zum Ausprobieren)
 )
 $ErrorActionPreference = 'Continue'   # wrangler/git schreiben Hinweise nach stderr; Fehler pruefen wir selbst
@@ -31,7 +32,8 @@ $ghUser = if ($NurDateien) { 'beispiel' } else { (& gh api user --jq .login) }
 if (-not $ghUser) { throw 'GitHub CLI nicht angemeldet (gh auth login).' }
 $ghUser = $ghUser.Trim()
 $repo = "Familienkalender-$Slug"
-$seite = "https://$ghUser.github.io/$repo/"
+$ghHost = $ghUser.ToLower()   # Hostnamen sind klein, der Browser sendet sie klein (ALLOWED_ORIGINS muss exakt passen)
+$seite = "https://$ghHost.github.io/$repo/"
 $workerName = "familienkalender-$Slug"
 
 Write-Host ''
@@ -66,7 +68,7 @@ Push-Location "$Ziel\worker"
 try {
   & npm install --silent 2>&1 | Out-Null
   Write-Host 'Cloudflare-Speicher wird angelegt ...'
-  $kvOut = (& npx --yes wrangler kv namespace create KV 2>&1 | Out-String)
+  $kvOut = (& npx --yes wrangler kv namespace create "fk-$Slug" 2>&1 | Out-String)
   $m = [regex]::Match($kvOut, '[0-9a-f]{32}')
   if (-not $m.Success) { Write-Host $kvOut; throw 'Speicher-ID nicht gefunden (ist wrangler angemeldet: npx wrangler login?).' }
   $kvId = $m.Value
@@ -90,7 +92,7 @@ try {
     'crons = ["*/5 * * * *"]',
     '',
     '[vars]',
-    "ALLOWED_ORIGINS = `"https://$ghUser.github.io`"",
+    "ALLOWED_ORIGINS = `"https://$ghHost.github.io`"",
     "SITE_URL = `"$seite`"",
     "MAIL_NAME = $(Js $Name)",
     "VAPID_PUBLIC = `"$($vapid.pub)`"",
@@ -109,12 +111,16 @@ try {
   Write-Host 'Schluessel werden eingetragen ...'
   $vapid.priv | & npx --yes wrangler secret put VAPID_PRIVATE | Out-Null
   $icsToken | & npx --yes wrangler secret put ICS_TOKEN | Out-Null
+  if ($Testlauf) {
+    foreach ($sn in 'FAMILY_PASSWORD', 'ADMIN_PASSWORD') { (-join ((48..57) + (97..122) | Get-Random -Count 40 | ForEach-Object { [char]$_ })) | & npx --yes wrangler secret put $sn | Out-Null }
+  } else {
   Write-Host ''
   Write-Host 'Jetzt die Passwoerter fuer diese Familie (Eingabe wird nicht angezeigt):'
   Write-Host '  FAMILY_PASSWORD = Passwort, mit dem die Familie den Kalender oeffnet'
   & npx --yes wrangler secret put FAMILY_PASSWORD
   Write-Host '  ADMIN_PASSWORD = zusaetzliches Passwort zum Loeschen (muss ein anderes sein)'
   & npx --yes wrangler secret put ADMIN_PASSWORD
+  }
 } finally { Pop-Location }
 }
 
