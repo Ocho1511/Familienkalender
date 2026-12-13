@@ -2,8 +2,8 @@
 # -Ueberschreiben: zusaetzlich Termine, die sich seit der Sicherung geaendert haben, auf den Stand der Sicherung zuruecksetzen (+ Kategorien).
 # Ohne -Datei wird die neueste Sicherung aus dem Backup-Ordner genommen. Passwort nur lokal, wird nicht gespeichert.
 # Hinweis: Anlagen (Fotos/PDFs) sind nicht in der Sicherung. Wiederhergestellte Termine haben keine Anlagen mehr; bestehende behalten ihre.
-param([string]$Datei, [string]$Ordner = 'C:\wk\Familienkalender-Backups', [switch]$Ueberschreiben)
-$api = 'https://familienkalender.ocho1511.workers.dev'
+param([string]$Datei, [string]$Ordner = 'C:\wk\Familienkalender-Backups', [switch]$Ueberschreiben, [string]$Api = 'https://familienkalender.scan-proxy.workers.dev')
+$api = $Api   # -Api <Adresse>: anderer Worker (z.B. nach einem Umzug)
 
 if (-not $Datei) {
   $f = Get-ChildItem $Ordner -Filter 'familienkalender_*.json' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1

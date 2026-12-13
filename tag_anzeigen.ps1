@@ -1,6 +1,6 @@
 # Zeigt alle Termine an bestimmten Tagen mit allen Feldern (nur lesen, loescht nichts).
 param([string[]]$Tage = @('2026-12-03', '2027-01-13'))
-$api = 'https://familienkalender.ocho1511.workers.dev'
+$api = 'https://familienkalender.scan-proxy.workers.dev'
 $s = Read-Host 'Familien-Passwort (Login)' -AsSecureString
 $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
 try { $pass = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }

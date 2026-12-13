@@ -1,7 +1,7 @@
 # Loescht doppelte Termine (gleicher Titel + gleiches Startdatum). Je Gruppe bleibt einer: bevorzugt der mit Anlage, sonst der aelteste.
 # Passwoerter werden nur lokal abgefragt und nicht gespeichert.
 param([switch]$AuchAndereTitel)  # zusaetzlich: gleiches Datum + gleiche Uhrzeit + gleiche Person, auch bei anderem Titel
-$api = 'https://familienkalender.ocho1511.workers.dev'
+$api = 'https://familienkalender.scan-proxy.workers.dev'
 
 function Get-Plain($label) {
   $s = Read-Host $label -AsSecureString

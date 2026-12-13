@@ -2,7 +2,7 @@
 // Der Push selbst enthaelt keinen Text; die Meldung wird beim Worker abgeholt (nur mit dem geheimen Hash dieses Geraets).
 importScripts('config.js');
 const CFG = self.FK_CONFIG || {};
-const API = CFG.api || 'https://familienkalender.ocho1511.workers.dev';
+const API = CFG.api || 'https://familienkalender.scan-proxy.workers.dev';
 const APP_NAME = CFG.name || 'Familienkalender';
 
 self.addEventListener('install', () => self.skipWaiting());
