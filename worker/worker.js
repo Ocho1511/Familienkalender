@@ -445,7 +445,8 @@ function untilFromCount(start, rep, n) {
   else d.setUTCFullYear(d.getUTCFullYear() + k);
   return d.toISOString().slice(0, 10);
 }
-function icsToEvents(text, today) {
+// takeAll: alle Termine des Links uebernehmen (z. B. eigener Outlook-Kalender "Familie"), sonst nur als privat markierte
+function icsToEvents(text, today, takeAll) {
   const all = parseIcs(text);
   const out = [];
   let priv = 0, simplified = 0;
@@ -453,7 +454,7 @@ function icsToEvents(text, today) {
     if (c['RECURRENCE-ID']) continue;
     if (c.STATUS && /CANCELLED/i.test(c.STATUS.val)) continue;
     const cls = ((c.CLASS && c.CLASS.val) || '').toUpperCase();
-    if (cls !== 'PRIVATE' && cls !== 'CONFIDENTIAL') continue;
+    if (!takeAll && cls !== 'PRIVATE' && cls !== 'CONFIDENTIAL') continue;
     priv++;
     const uid = c.UID && c.UID.val;
     if (!uid || !c.DTSTART) continue;
@@ -497,7 +498,7 @@ async function syncOutlook(env) {
   } catch (e) { return done({ ok: false, error: 'Der Outlook-Link ist nicht erreichbar' }); }
   if (!text.includes('BEGIN:VCALENDAR')) return done({ ok: false, error: 'Der Link liefert keinen Kalender' });
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-  const res = icsToEvents(text, today);
+  const res = icsToEvents(text, today, cfg.all === true);
   const state = (await env.KV.get('state', 'json')) || { members: [], events: [] };
   state.events = state.events || [];
   const who = cfg.who && (state.members || []).some((m) => m.id === cfg.who) ? cfg.who : '';
@@ -523,7 +524,7 @@ async function syncOutlook(env) {
   });
   removed = before - state.events.length;
   if (added || updated || removed) await saveState(env, state);
-  return done({ ok: true, total: res.total, priv: res.priv, simplified: res.simplified, added, updated, removed });
+  return done({ ok: true, total: res.total, priv: res.priv, all: cfg.all === true, simplified: res.simplified, added, updated, removed });
 }
 async function syncOutlookIfDue(env) {
   const cfg = (await env.KV.get('outlook', 'json')) || {};
@@ -947,7 +948,7 @@ export default {
       const cfg = (await env.KV.get('outlook', 'json')) || {};
       let host = '';
       try { host = new URL(String(cfg.url || '').replace(/^webcal:/i, 'https:')).hostname; } catch (e) { /* kein Link */ }
-      return reply({ hasUrl: !!cfg.url, host, who: cfg.who || '', last: cfg.last || 0, status: cfg.status || null }, 200, c);
+      return reply({ hasUrl: !!cfg.url, host, who: cfg.who || '', all: cfg.all === true, last: cfg.last || 0, status: cfg.status || null }, 200, c);
     }
     if (body.op === 'outlook_put') {
       const raw = str(body.url, 1500).trim();
@@ -960,6 +961,7 @@ export default {
         cfg.url = raw; cfg.last = 0; cfg.status = null;
       }
       cfg.who = ID_RE.test(body.who || '') && state.members.some((m) => m.id === body.who) ? body.who : '';
+      if (typeof body.all === 'boolean') { if (body.all !== (cfg.all === true)) { cfg.last = 0; cfg.status = null; } cfg.all = body.all; }
       await env.KV.put('outlook', JSON.stringify(cfg));
       return reply({ ok: true }, 200, c);
     }

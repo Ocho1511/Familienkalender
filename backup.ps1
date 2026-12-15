@@ -1,7 +1,7 @@
 # Sichert alle Termine, Personen und Kategorien als JSON-Datei (nur lesen, aendert nichts auf dem Server).
 # Das Passwort wird nur lokal abgefragt und nicht gespeichert.
-param([string]$Ordner = 'C:\wk\Familienkalender-Backups', [int]$Behalten = 60)
-$api = 'https://familienkalender.scan-proxy.workers.dev'
+param([string]$Ordner = 'C:\wk\Familienkalender-Backups', [int]$Behalten = 60, [string]$Api = 'https://familienkalender.scan-proxy.workers.dev')
+$api = $Api   # -Api <Adresse>: anderer Worker (z.B. der alte vor dem Umzug)
 
 $s = Read-Host 'Familien-Passwort (Login)' -AsSecureString
 $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)

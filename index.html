@@ -423,9 +423,10 @@ body:has(.modal:not([hidden])) .totop{display:none}
     <div class="actions"><button class="btn" id="oCopyP" type="button">Privat-Link kopieren</button></div>
     <p class="sub" style="margin:0"><strong>Outlook (Web, outlook.com):</strong> Kalender hinzufügen, dann Aus dem Internet abonnieren, Link einfügen.<br><strong>Outlook (Windows, neu):</strong> Kalender hinzufügen, dann Aus dem Internet abonnieren.<br><strong>Outlook (Windows, klassisch):</strong> Kalender öffnen, dann Aus dem Internet.<br>Outlook aktualisiert abonnierte Kalender alle paar Stunden. Neue Einträge erscheinen deshalb mit Verzögerung.</p>
     <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:2px 0">
-    <h3 style="margin:0;font-size:1rem">Von Outlook übernehmen (nur als privat markierte Termine)</h3>
-    <p class="sub" style="margin:0">In Outlook (Web) unter Einstellungen, Kalender, Freigegebene Kalender den Kalender veröffentlichen und den ICS-Link kopieren. Hier einfügen. Übernommen werden nur Termine, die in Outlook als „Privat" markiert sind. Hinweis: Outlook blendet in veröffentlichten Kalendern manchmal Titel privater Termine aus. Dann erscheinen sie mit dem Text, den Outlook liefert. Firmenkonten erlauben das Veröffentlichen oft nicht.</p>
+    <h3 style="margin:0;font-size:1rem">Von Outlook übernehmen</h3>
+    <p class="sub" style="margin:0">In Outlook (Web) unter Einstellungen, Kalender, Freigegebene Kalender den Kalender veröffentlichen und den ICS-Link kopieren. Hier einfügen. Ohne Haken unten werden nur Termine übernommen, die im Link als „Privat" markiert sind. Outlook lässt diese Markierung in veröffentlichten Kalendern aber oft weg. Dann legst du in Outlook einen eigenen Kalender „Familie" an, veröffentlichst nur ihn und kreuzt „Alle Termine übernehmen" an. Firmenkonten erlauben das Veröffentlichen oft nicht.</p>
     <label for="oIcs">Outlook-ICS-Link <input id="oIcs" placeholder="https://outlook.office365.com/owa/calendar/…/calendar.ics" autocomplete="off"></label>
+    <label class="chk" for="oAll"><input type="checkbox" id="oAll"> Alle Termine dieses Links übernehmen (nicht nur „Privat"). Gedacht für einen eigenen Outlook-Kalender „Familie", den du veröffentlichst. Outlook lässt „Privat"-Markierungen und private Termine in veröffentlichten Links nämlich weg.</label>
     <label for="oWho">Termine zuordnen zu <select id="oWho"></select></label>
     <div class="actions"><button class="btn sm" id="oSave" type="button">Speichern</button><button class="btn ghost sm" id="oSync" type="button">Jetzt abgleichen</button><button class="btn ghost sm" id="oRemove" type="button">Link entfernen</button></div>
     <div class="sub" id="oStatus" role="status"></div>
@@ -1668,7 +1669,7 @@ body:has(.modal:not([hidden])) .totop{display:none}
     if(!j.hasUrl)t='Noch kein Outlook-Link hinterlegt.';
     else if(!st)t='Link gespeichert ('+j.host+'). Noch nicht abgeglichen.';
     else if(!st.ok)t='Letzter Abgleich '+fmtWhen(j.last)+': '+st.error;
-    else t='Letzter Abgleich '+fmtWhen(j.last)+': '+st.priv+' private von '+st.total+' Terminen im Outlook-Link, neu '+st.added+', geändert '+st.updated+', entfernt '+st.removed+'.'+(st.priv===0?' Es gibt keine als privat markierten Termine im Link (oder Outlook liefert die Markierung nicht mit).':'')+(st.simplified?' '+st.simplified+' Serie(n) mit komplexer Wiederholung nur als einzelner Termin übernommen.':'');
+    else t='Letzter Abgleich '+fmtWhen(j.last)+': '+(st.all?st.priv+' von '+st.total+' Terminen im Outlook-Link übernommen':st.priv+' private von '+st.total+' Terminen im Outlook-Link')+', neu '+st.added+', geändert '+st.updated+', entfernt '+st.removed+'.'+(!st.all&&st.priv===0?' Es gibt keine als privat markierten Termine im Link (oder Outlook liefert die Markierung nicht mit). Tipp: eigenen Outlook-Kalender „Familie" veröffentlichen und oben „Alle Termine übernehmen" ankreuzen.':'')+(st.simplified?' '+st.simplified+' Serie(n) mit komplexer Wiederholung nur als einzelner Termin übernommen.':'');
     $('oStatus').textContent=t;
   }
   $('btnOutlook').onclick=function(){
@@ -1676,7 +1677,7 @@ body:has(.modal:not([hidden])) .totop{display:none}
     var w=$('oWho');w.textContent='';var o=el('option',null,'Alle');o.value='';w.appendChild(o);
     members.forEach(function(m){var x=el('option',null,m.name);x.value=m.id;w.appendChild(x)});
     call({op:'ics'}).then(function(j){$('oUrl').value=j.url;$('oUrlP').value=j.urlPriv||''}).catch(function(){$('oUrl').value='';$('oErr').textContent='Der Link konnte nicht geladen werden.'});
-    call({op:'outlook_get'}).then(function(j){w.value=j.who||'';$('oIcs').placeholder=j.hasUrl?'Link gespeichert ('+j.host+'). Zum Ändern neuen Link einfügen.':$('oIcs').placeholder;showOl(j)}).catch(function(){});
+    call({op:'outlook_get'}).then(function(j){w.value=j.who||'';$('oAll').checked=!!j.all;$('oIcs').placeholder=j.hasUrl?'Link gespeichert ('+j.host+'). Zum Ändern neuen Link einfügen.':$('oIcs').placeholder;showOl(j)}).catch(function(){});
   };
   function copyField(id,msg){
     var f=$(id);f.select();
@@ -1688,7 +1689,7 @@ body:has(.modal:not([hidden])) .totop{display:none}
   $('oCopyP').onclick=function(){copyField('oUrlP','Privat-Link kopiert.')};
   $('oSave').onclick=function(){
     $('oErr').textContent='';
-    call({op:'outlook_put',url:$('oIcs').value.trim(),who:$('oWho').value}).then(function(j){
+    call({op:'outlook_put',url:$('oIcs').value.trim(),who:$('oWho').value,all:$('oAll').checked}).then(function(j){
       if(!j.ok){$('oErr').textContent=j.error||'Nicht gespeichert.';return}
       $('oIcs').value='';return call({op:'outlook_get'}).then(function(g){showOl(g);$('oErr').textContent='Gespeichert. Mit „Jetzt abgleichen" einlesen.'});
     }).catch(function(){$('oErr').textContent='Speichern hat nicht geklappt.'});
